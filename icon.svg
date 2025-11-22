@@ -1,0 +1,47 @@
+<svg width="512" height="512" viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
+  <!-- Background with gradient -->
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#0e639c;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#3794ff;stop-opacity:1" />
+    </linearGradient>
+    <linearGradient id="folderGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#d4d4d4;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#ffffff;stop-opacity:1" />
+    </linearGradient>
+  </defs>
+  
+  <!-- Rounded square background -->
+  <rect x="32" y="32" width="448" height="448" rx="80" fill="url(#bgGrad)"/>
+  
+  <!-- Left folder (local) -->
+  <g transform="translate(140, 200)">
+    <path d="M 0 0 L 90 0 L 110 25 L 110 120 L 0 120 Z" fill="url(#folderGrad)" stroke="#888" stroke-width="4" stroke-linejoin="round"/>
+    <path d="M 0 0 L 25 0 L 25 25 L 110 25" fill="none" stroke="#888" stroke-width="4" stroke-linejoin="round"/>
+    <!-- Git branch icon -->
+    <g transform="translate(55, 60)">
+      <circle cx="0" cy="0" r="12" fill="#6a9955" stroke="#4a7c3a" stroke-width="2"/>
+      <path d="M 0 -12 Q -18 -12 -18 0 Q -18 12 0 12" fill="none" stroke="#4a7c3a" stroke-width="3" stroke-linecap="round"/>
+      <path d="M 0 12 Q 18 12 18 0" fill="none" stroke="#4a7c3a" stroke-width="3" stroke-linecap="round"/>
+    </g>
+  </g>
+  
+  <!-- Right folder (remote) -->
+  <g transform="translate(282, 200)">
+    <path d="M 0 0 L 90 0 L 110 25 L 110 120 L 0 120 Z" fill="#e8ab32" stroke="#c8961e" stroke-width="4" stroke-linejoin="round"/>
+    <path d="M 0 0 L 25 0 L 25 25 L 110 25" fill="none" stroke="#c8961e" stroke-width="4" stroke-linejoin="round"/>
+    <!-- Cloud/server icon -->
+    <g transform="translate(55, 60)">
+      <path d="M -20 0 Q -30 0 -30 10 Q -30 20 -20 20 L 20 20 Q 30 20 30 10 Q 30 0 20 0" fill="#3794ff" stroke="#0e639c" stroke-width="3" stroke-linejoin="round"/>
+      <path d="M -25 10 Q -35 10 -35 20 Q -35 30 -25 30" fill="none" stroke="#3794ff" stroke-width="3" stroke-linecap="round"/>
+    </g>
+  </g>
+  
+  <!-- Sync arrows -->
+  <g transform="translate(256, 260)">
+    <!-- Upload arrow (green) -->
+    <path d="M -70 -25 L -25 -25 L -25 -40 L 0 -10 L -25 20 L -25 5 L -70 5 Z" fill="#6a9955" opacity="0.95"/>
+    <!-- Download arrow (blue) -->
+    <path d="M 70 25 L 25 25 L 25 40 L 0 10 L 25 -20 L 25 -5 L 70 -5 Z" fill="#3794ff" opacity="0.95"/>
+  </g>
+</svg>

@@ -10,10 +10,8 @@ const syncStatePath = path.join(__dirname, "sync-state.json");
 let config = require(configPath);
 let mainWindow;
 
-// Cache for remote file metadata (expires after 30 seconds)
+// Cache for remote file metadata (persists until explicitly invalidated)
 let remoteCache = null;
-let remoteCacheTime = 0;
-const REMOTE_CACHE_TTL = 30000; // 30 seconds
 
 function createWindow() {
   mainWindow = new BrowserWindow({
@@ -146,8 +144,10 @@ ipcMain.handle("getGitIgnored", async () => {
 //
 // 2. Get Git changed files
 //
-ipcMain.handle("getGitChanges", async (event, filterPaths = []) => {
+ipcMain.handle("getGitChanges", async (event, filterPaths = [], options = {}) => {
   try {
+    const { skipRemoteComparison = false } = options;
+    
     // Use cached git status if available
     let changes = await getGitStatusOnce();
     
@@ -162,6 +162,32 @@ ipcMain.handle("getGitChanges", async (event, filterPaths = []) => {
     
     // Filter out ignored files (status "!!")
     changes = changes.filter(item => item.status !== "!!");
+
+    // Skip remote comparison for fast refresh
+    if (skipRemoteComparison) {
+      // Just add local metadata without remote comparison
+      const localRoot = path.resolve(config.paths.localRoot);
+      const quickResults = await Promise.all(changes.map(async (item) => {
+        const localPath = path.join(localRoot, item.file);
+        try {
+          if (fs.existsSync(localPath)) {
+            const stat = await fsPromises.stat(localPath);
+            if (!stat.isDirectory()) {
+              return {
+                ...item,
+                reason: "Changed",
+                localMtime: stat.mtimeMs,
+                localSize: stat.size
+              };
+            }
+          }
+        } catch {
+          // ignore errors
+        }
+        return { ...item, reason: "Changed" };
+      }));
+      return quickResults.filter(item => item !== null);
+    }
 
     // 2. Get remote file list WITH metadata (cached)
     const remoteList = await listRemoteFlat();
@@ -270,44 +296,50 @@ ipcMain.handle("syncFiles", async (event, filesToSync) => {
     }
 
     client.close();
+    
+    // Update sync state
+    const localRoot = path.resolve(config.paths.localRoot);
+    let commitHash = null;
     try {
-      const localRoot = path.resolve(config.paths.localRoot);
-      let commitHash = null;
-      try {
-        commitHash = execSync("git rev-parse HEAD", { cwd: localRoot }).toString().trim();
-      } catch {
-        // ignore if not a git repo or command fails
-      }
-
-      const previous = await readSyncState();
-      const fileTimes = { ...(previous.fileTimes || {}) };
-      const syncedFiles = Array.isArray(filesToSync) ? filesToSync : [];
-      const normalizedFiles = syncedFiles.map(item => ({
-        file: item.file.replace(/\\/g, "/"),
-        status: item.status
-      }));
-      const now = Date.now();
-      normalizedFiles.forEach(item => {
-        fileTimes[item.file] = now;
-      });
-
-      await writeSyncState({
-        commit: commitHash,
-        files: normalizedFiles.map(item => item.file),
-        timestamp: now,
-        fileTimes
-      });
+      commitHash = execSync("git rev-parse HEAD", { cwd: localRoot }).toString().trim();
     } catch {
-      // best effort; ignore write errors
+      // ignore if not a git repo or command fails
     }
 
-    // Invalidate caches after sync
-    remoteCache = null;
-    remoteCacheTime = 0;
-    gitStatusCache = null;
-    gitStatusCacheTime = 0;
+    const previous = await readSyncState();
+    const fileTimes = { ...(previous.fileTimes || {}) };
+    const syncedFiles = Array.isArray(filesToSync) ? filesToSync : [];
+    const normalizedFiles = syncedFiles.map(item => ({
+      file: item.file.replace(/\\/g, "/"),
+      status: item.status
+    }));
+    const now = Date.now();
+    normalizedFiles.forEach(item => {
+      fileTimes[item.file] = now;
+    });
 
-    return { success: true };
+    // Prepare updated sync state
+    const updatedState = {
+      commit: commitHash,
+      files: normalizedFiles.map(item => item.file),
+      timestamp: now,
+      fileTimes
+    };
+
+    // Write sync state and ensure it completes
+    try {
+      await writeSyncState(updatedState);
+    } catch (writeErr) {
+      console.error("Failed to write sync state:", writeErr);
+      // Don't fail the sync, but log the error
+    }
+
+    // Invalidate remote cache after sync (files changed on server)
+    remoteCache = null;
+    // Keep git status cache so refresh is faster
+
+    // Return the updated state so renderer doesn't need to read from disk
+    return { success: true, syncState: updatedState };
 
   } catch (err) {
     return { error: err.message };
@@ -398,6 +430,12 @@ ipcMain.handle("updateConfig", async (event, newConfig) => {
 
     await fsPromises.writeFile(configPath, JSON.stringify(normalized, null, 2));
     config = normalized;
+    
+    // Invalidate caches when config changes (different remote path)
+    remoteCache = null;
+    gitStatusCache = null;
+    gitStatusCacheTime = 0;
+    
     return { success: true };
   } catch (err) {
     return { error: err.message };
@@ -409,9 +447,8 @@ ipcMain.handle("getSyncState", async () => {
 });
 
 async function listRemoteFlat() {
-  // Check cache first
-  const now = Date.now();
-  if (remoteCache && (now - remoteCacheTime) < REMOTE_CACHE_TTL) {
+  // Return cached data if available (persists until invalidated)
+  if (remoteCache) {
     return remoteCache;
   }
 
@@ -423,9 +460,8 @@ async function listRemoteFlat() {
 
   client.close();
   
-  // Update cache
+  // Update cache (persists until explicitly invalidated)
   remoteCache = result;
-  remoteCacheTime = now;
   
   return result;
 }

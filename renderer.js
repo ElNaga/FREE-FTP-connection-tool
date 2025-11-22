@@ -259,8 +259,8 @@ function renderNode(node, parentPath, options) {
 /**
  * Local tree
  */
-async function loadLocalTree() {
-  const changes = await ipcRenderer.invoke("getGitChanges");
+async function loadLocalTree({ fastMode = false } = {}) {
+  const changes = await ipcRenderer.invoke("getGitChanges", [], { skipRemoteComparison: fastMode });
 
   if (changes && changes.error) {
     document.getElementById("localTree").innerHTML =
@@ -427,6 +427,9 @@ function renderPreviewRows(selected) {
     const localMeta = globalChangeMap.get(item.file);
     if (localMeta) {
       parts.push(`Local modified: ${formatDate(localMeta.localMtime)}`);
+      if (localMeta.localSize !== undefined) {
+        parts.push(`Local size: ${localMeta.localSize || 0}B`);
+      }
     }
 
     const remoteMeta = remoteEntriesMap[item.file];
@@ -473,7 +476,8 @@ async function sync() {
     alert(res && res.success ? "Sync complete!" : (res.error || "Sync failed"));
 
     if (res && res.success) {
-      await refreshTrees({ showLoading: false });
+      // Refresh trees with the updated sync state from response
+      await refreshTrees({ showLoading: false, syncState: res.syncState });
     }
   } finally {
     setLoading(false);
@@ -642,13 +646,23 @@ async function saveConfig() {
   }
 }
 
-async function refreshTrees({ showLoading = true } = {}) {
+async function refreshTrees({ showLoading = true, syncState = null, fastMode = true } = {}) {
   if (showLoading) setLoading(true);
   try {
-    const state = await ipcRenderer.invoke("getSyncState");
-    lastSyncState = state || { commit: null, files: [], fileTimes: {}, timestamp: null };
+    // Use provided sync state or fetch from disk
+    if (syncState) {
+      lastSyncState = syncState;
+    } else {
+      const state = await ipcRenderer.invoke("getSyncState");
+      lastSyncState = state || { commit: null, files: [], fileTimes: {}, timestamp: null };
+    }
     updateLastSyncInfo();
-    await Promise.all([loadGitignoreTree(), loadLocalTree(), loadRemoteTree()]);
+    // Use fast mode for refresh (skip remote comparison), full mode for initial load
+    await Promise.all([
+      loadGitignoreTree(),
+      loadLocalTree({ fastMode }),
+      loadRemoteTree()
+    ]);
   } finally {
     if (showLoading) setLoading(false);
   }

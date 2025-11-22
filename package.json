@@ -5,7 +5,8 @@
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
     "start": "electron .",
-    "dist": "electron-builder --mac"
+    "icon": "node create-icon.js",
+    "dist": "npm run icon && electron-builder --mac"
   },
   "keywords": [],
   "author": "",
@@ -15,8 +16,9 @@
     "basic-ftp": "^5.0.5"
   },
   "devDependencies": {
+    "electron": "^39.2.3",
     "electron-builder": "^25.0.0",
-    "electron": "^39.2.3"
+    "sharp": "^0.34.5"
   },
   "build": {
     "appId": "com.teatarzatebe.ftp-sync",
@@ -26,7 +28,8 @@
         "dmg",
         "zip"
       ],
-      "category": "public.app-category.developer-tools"
+      "category": "public.app-category.developer-tools",
+      "icon": "icon.png"
     },
     "files": [
       "**/*"
