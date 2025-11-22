@@ -1,0 +1,38 @@
+{
+  "name": "ftp-connection",
+  "version": "1.0.0",
+  "main": "main.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "start": "electron .",
+    "dist": "electron-builder --mac"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "description": "Electron FTP sync helper",
+  "dependencies": {
+    "basic-ftp": "^5.0.5"
+  },
+  "devDependencies": {
+    "electron-builder": "^25.0.0",
+    "electron": "^39.2.3"
+  },
+  "build": {
+    "appId": "com.teatarzatebe.ftp-sync",
+    "productName": "FTP Sync Tool",
+    "mac": {
+      "target": [
+        "dmg",
+        "zip"
+      ],
+      "category": "public.app-category.developer-tools"
+    },
+    "files": [
+      "**/*"
+    ],
+    "directories": {
+      "buildResources": "build"
+    }
+  }
+}

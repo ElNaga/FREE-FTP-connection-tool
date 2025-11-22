@@ -1,0 +1,13 @@
+{
+  "ftp": {
+    "host": "212.13.82.35",
+    "port": 21,
+    "user": "teatarzatebe",
+    "password": "nEM424bTMiGi7L3"
+  },
+
+  "paths": {
+    "localRoot": "/Users/aleksandarilijevski/Prj/tsite",
+    "remoteRoot": "/public_html/"
+  }
+}
