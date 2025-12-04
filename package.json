@@ -6,7 +6,10 @@
     "test": "echo \"Error: no test specified\" && exit 1",
     "start": "electron .",
     "icon": "node create-icon.js",
-    "dist": "npm run icon && electron-builder --mac"
+    "dist": "npm run icon && electron-builder --mac",
+    "dist:mac": "npm run icon && electron-builder --mac",
+    "dist:win": "npm run icon && WIN_CSC_LINK= CSC_IDENTITY_AUTO_DISCOVERY=false electron-builder --win",
+    "dist:all": "npm run icon && electron-builder --mac --win"
   },
   "keywords": [],
   "author": "",
@@ -31,8 +34,20 @@
       "category": "public.app-category.developer-tools",
       "icon": "icon.png"
     },
+    "win": {
+      "target": [
+        "portable"
+      ],
+      "icon": "icon.png",
+      "signingHashAlgorithms": ["sha256"],
+      "requestedExecutionLevel": "asInvoker",
+      "artifactName": "${productName}-${version}-${arch}.${ext}",
+      "extraResources": []
+    },
     "files": [
-      "**/*"
+      "**/*",
+      "!config.json",
+      "!sync-state.json"
     ],
     "directories": {
       "buildResources": "build"

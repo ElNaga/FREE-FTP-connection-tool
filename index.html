@@ -59,7 +59,8 @@
       color: var(--fg);
     }
 
-    #openConfigBtn {
+    #openConfigBtn,
+    #openFinderBtn {
       padding: 6px 16px;
       font-size: 12px;
       border-radius: 3px;
@@ -69,7 +70,8 @@
       cursor: pointer;
     }
 
-    #openConfigBtn:hover {
+    #openConfigBtn:hover,
+    #openFinderBtn:hover {
       background: var(--accent-light);
       border-color: var(--accent-light);
     }
@@ -535,7 +537,10 @@
   <div id="app">
     <div id="toolbar">
       <span id="toolbarLabel">FTP Sync Tool</span>
-      <button id="openConfigBtn" type="button">Edit Connection</button>
+      <div style="display: flex; gap: 8px;">
+        <button id="openFinderBtn" type="button">Open in Finder</button>
+        <button id="openConfigBtn" type="button">Edit Connection</button>
+      </div>
     </div>
     <div id="panes">
       <div class="pane" id="gitignorePane">

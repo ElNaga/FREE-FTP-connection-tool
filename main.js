@@ -5,9 +5,56 @@ const fsPromises = fs.promises;
 const { execSync, spawnSync } = require("child_process");
 const ftp = require("basic-ftp");
 
-const configPath = path.join(__dirname, "config.json");
-const syncStatePath = path.join(__dirname, "sync-state.json");
-let config = require(configPath);
+// Use userData directory (writable, per-user location)
+// macOS: ~/Library/Application Support/FTP Sync Tool/
+// Windows: %APPDATA%/FTP Sync Tool/
+const userDataPath = app.getPath("userData");
+const configPath = path.join(userDataPath, "config.json");
+const syncStatePath = path.join(userDataPath, "sync-state.json");
+
+// Load or create default config
+function loadConfig() {
+  // Ensure userData directory exists
+  try {
+    if (!fs.existsSync(userDataPath)) {
+      fs.mkdirSync(userDataPath, { recursive: true });
+    }
+  } catch (err) {
+    console.error("Error creating userData directory:", err);
+  }
+
+  try {
+    if (fs.existsSync(configPath)) {
+      return require(configPath);
+    }
+  } catch (err) {
+    console.error("Error loading config:", err);
+  }
+
+  // Create default config if it doesn't exist
+  const defaultConfig = {
+    ftp: {
+      host: "",
+      port: 21,
+      user: "",
+      password: ""
+    },
+    paths: {
+      localRoot: "",
+      remoteRoot: "/"
+    }
+  };
+
+  try {
+    fs.writeFileSync(configPath, JSON.stringify(defaultConfig, null, 2));
+  } catch (err) {
+    console.error("Error creating default config:", err);
+  }
+
+  return defaultConfig;
+}
+
+let config = loadConfig();
 let mainWindow;
 
 // Cache for remote file metadata (persists until explicitly invalidated)
@@ -97,7 +144,7 @@ async function getGitStatusOnce() {
 
   const output = (result.stdout || "").trim();
   const changes = parseGitStatus(output);
-  
+
   gitStatusCache = changes;
   gitStatusCacheTime = now;
   return changes;
@@ -110,10 +157,10 @@ ipcMain.handle("getGitIgnored", async () => {
   try {
     const localRoot = path.resolve(config.paths.localRoot);
     const allChanges = await getGitStatusOnce();
-    
+
     // Filter only ignored files (status "!!")
     const ignored = allChanges.filter(item => item.status === "!!");
-    
+
     // Add file metadata in parallel using Promise.all
     const metadataPromises = ignored.map(async (item) => {
       const localPath = path.join(localRoot, item.file);
@@ -133,7 +180,7 @@ ipcMain.handle("getGitIgnored", async () => {
       }
       return null;
     });
-    
+
     const results = await Promise.all(metadataPromises);
     return results.filter(item => item !== null);
   } catch (err) {
@@ -147,10 +194,10 @@ ipcMain.handle("getGitIgnored", async () => {
 ipcMain.handle("getGitChanges", async (event, filterPaths = [], options = {}) => {
   try {
     const { skipRemoteComparison = false } = options;
-    
+
     // Use cached git status if available
     let changes = await getGitStatusOnce();
-    
+
     // Filter by paths if specified
     if (Array.isArray(filterPaths) && filterPaths.length) {
       const normalizedFilters = filterPaths.map(p => p.replace(/\\/g, "/"));
@@ -159,7 +206,7 @@ ipcMain.handle("getGitChanges", async (event, filterPaths = [], options = {}) =>
         return normalizedFilters.some(filter => normalized.startsWith(filter));
       });
     }
-    
+
     // Filter out ignored files (status "!!")
     changes = changes.filter(item => item.status !== "!!");
 
@@ -296,7 +343,7 @@ ipcMain.handle("syncFiles", async (event, filesToSync) => {
     }
 
     client.close();
-    
+
     // Update sync state
     const localRoot = path.resolve(config.paths.localRoot);
     let commitHash = null;
@@ -430,12 +477,12 @@ ipcMain.handle("updateConfig", async (event, newConfig) => {
 
     await fsPromises.writeFile(configPath, JSON.stringify(normalized, null, 2));
     config = normalized;
-    
+
     // Invalidate caches when config changes (different remote path)
     remoteCache = null;
     gitStatusCache = null;
     gitStatusCacheTime = 0;
-    
+
     return { success: true };
   } catch (err) {
     return { error: err.message };
@@ -444,6 +491,38 @@ ipcMain.handle("updateConfig", async (event, newConfig) => {
 
 ipcMain.handle("getSyncState", async () => {
   return await readSyncState();
+});
+
+//
+// Open FTP in Finder
+//
+ipcMain.handle("openFtpInFinder", async () => {
+  try {
+    const { host, port, user, password } = config.ftp;
+    const { remoteRoot } = config.paths;
+
+    // Build FTP URL
+    const ftpUrl = `ftp://${encodeURIComponent(user)}:${encodeURIComponent(password)}@${host}:${port}${remoteRoot}`;
+
+    // Use macOS 'open' command to mount FTP in Finder
+    const { exec } = require("child_process");
+
+    return new Promise((resolve, reject) => {
+      exec(`open "${ftpUrl}"`, (error, stdout, stderr) => {
+        if (error) {
+          reject({ error: error.message });
+          return;
+        }
+        if (stderr) {
+          reject({ error: stderr });
+          return;
+        }
+        resolve({ success: true });
+      });
+    });
+  } catch (err) {
+    return { error: err.message };
+  }
 });
 
 async function listRemoteFlat() {
@@ -459,10 +538,10 @@ async function listRemoteFlat() {
   await walkRemote(client, config.paths.remoteRoot, result);
 
   client.close();
-  
+
   // Update cache (persists until explicitly invalidated)
   remoteCache = result;
-  
+
   return result;
 }
 

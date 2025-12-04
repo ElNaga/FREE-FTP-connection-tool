@@ -1,5 +1,6 @@
 sync-state.json
+config.json
 node_modules/
-dist/
 *.log
 .DS_Store
+dist/

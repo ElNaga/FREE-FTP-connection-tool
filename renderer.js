@@ -14,10 +14,26 @@ window.onload = async () => {
   hookModalActions();
   hookSelectAll();
 
-  await refreshTrees();
+  // Check if config is empty and prompt user to configure
+  try {
+    const configData = await ipcRenderer.invoke("getConfig");
+    const isEmpty = !configData?.ftp?.host || !configData?.ftp?.user || !configData?.paths?.localRoot;
+    
+    if (isEmpty) {
+      // Auto-open config modal on first launch
+      await openConfigModal();
+    } else {
+      // Config exists, proceed with normal load
+      await refreshTrees();
+    }
+  } catch (err) {
+    // On error, try to open config modal
+    await openConfigModal();
+  }
 
   document.getElementById("syncBtn")?.addEventListener("click", sync);
   document.getElementById("refreshBtn")?.addEventListener("click", () => refreshTrees());
+  document.getElementById("openFinderBtn")?.addEventListener("click", openFtpInFinder);
 };
 
 function setLoading(isLoading) {
@@ -665,6 +681,19 @@ async function refreshTrees({ showLoading = true, syncState = null, fastMode = t
     ]);
   } finally {
     if (showLoading) setLoading(false);
+  }
+}
+
+async function openFtpInFinder() {
+  try {
+    const res = await ipcRenderer.invoke("openFtpInFinder");
+    if (res && res.error) {
+      alert(`Failed to open FTP in Finder: ${res.error}`);
+    } else {
+      // Success - Finder should open automatically
+    }
+  } catch (err) {
+    alert(`Error: ${err?.message || err}`);
   }
 }
 
